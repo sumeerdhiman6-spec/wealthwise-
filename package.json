@@ -1,0 +1,16 @@
+{
+  "name": "wealthwise-workspace",
+  "version": "4.0.0",
+  "private": true,
+  "description": "Workspace command wrapper for WealthWise (fintrack/)",
+  "scripts": {
+    "start": "node start.mjs",
+    "dev": "node start.mjs",
+    "setup": "npm --prefix fintrack install",
+    "build": "npm --prefix fintrack run build",
+    "preview": "npm --prefix fintrack run preview",
+    "server": "npm --prefix fintrack run server",
+    "postinstall": "npm --prefix fintrack install",
+    "test": "npm --prefix fintrack test"
+  }
+}

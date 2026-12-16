@@ -1,0 +1,16 @@
+node_modules/
+fintrack/node_modules/
+fintrack/server/node_modules/
+dist/
+fintrack/dist/
+.env
+fintrack/.env
+.env.local
+fintrack/.env.local
+wealthwise.db
+wealthwise.db-wal
+wealthwise.db-shm
+fintrack/wealthwise.db*
+*.db*
+.vercel/
+*.log

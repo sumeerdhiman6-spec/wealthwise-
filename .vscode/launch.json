@@ -1,0 +1,20 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "chrome",
+            "request": "launch",
+            "name": "Launch WealthWise (Start Server + Chrome)",
+            "url": "http://localhost:8080",
+            "webRoot": "${workspaceFolder}/fintrack",
+            "preLaunchTask": "WealthWise: Start Dev Server"
+        },
+        {
+            "type": "chrome",
+            "request": "launch",
+            "name": "Launch Chrome against localhost",
+            "url": "http://localhost:8080",
+            "webRoot": "${workspaceFolder}/fintrack"
+        }
+    ]
+}

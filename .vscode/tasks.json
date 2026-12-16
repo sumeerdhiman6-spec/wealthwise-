@@ -1,0 +1,40 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "WealthWise: Start Dev Server",
+      "type": "shell",
+      "command": "npm.cmd --prefix \"${workspaceFolder}\\fintrack\" run dev",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "wealthwise",
+        "pattern": {
+          "regexp": "^$"
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "concurrently|VITE",
+          "endsPattern": "http://localhost:8080"
+        }
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "WealthWise: Run Tests",
+      "type": "shell",
+      "command": "npm.cmd --prefix \"${workspaceFolder}\\fintrack\" test",
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "WealthWise: Build Production",
+      "type": "shell",
+      "command": "npm.cmd --prefix \"${workspaceFolder}\\fintrack\" run build"
+    }
+  ]
+}

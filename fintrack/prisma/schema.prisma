@@ -1,0 +1,61 @@
+// WealthWise Prisma Schema (PostgreSQL / MySQL) - Developer: Sumeer Dhiman
+// Switch provider to "mysql" if deploying on MySQL.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  passwordHash String
+  isGuest      Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  transactions Transaction[]
+  budgets      Budget[]
+  savingsGoals SavingsGoal[]
+}
+
+model Transaction {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   // "income" | "expense"
+  title     String   @db.VarChar(40)
+  amount    Float
+  category  String
+  date      String   // YYYY-MM-DD
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@index([userId, category])
+}
+
+model Budget {
+  id       String @id @default(cuid())
+  userId   String
+  category String
+  limitAmt Float
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, category])
+}
+
+model SavingsGoal {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  icon      String   @default("🎯")
+  saved     Float    @default(0)
+  target    Float
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}

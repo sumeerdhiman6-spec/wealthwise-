@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="Sumeer Dhiman">
+<meta name="description" content="WealthWise – AI-Powered Personal Finance & Wealth Tracker developed by Sumeer Dhiman">
+<title>WealthWise – Precision Personal Wealth &amp; AI Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='100%25' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%2307090e'/%3E%3Cpath d='M16 20 L25 46 L32 28 L39 46 L48 20' fill='none' stroke='url(%23g)' stroke-width='5.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="aurora-bg" aria-hidden="true">
+  <span class="aurora-blob a1"></span>
+  <span class="aurora-blob a2"></span>
+  <span class="aurora-blob a3"></span>
+</div>
+
+<!-- Cinematic Brand Pre-Loader (1.6s, skippable) -->
+<div id="splashScreen" class="splash" role="dialog" aria-label="Welcome to WealthWise">
+  <div class="splash-mesh" aria-hidden="true"></div>
+  <div class="splash-inner">
+    <svg class="splash-emblem" width="88" height="88" viewBox="0 0 88 88" aria-hidden="true">
+      <defs>
+        <linearGradient id="splashGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#10b981"/>
+          <stop offset="55%" stop-color="#22d3ee"/>
+          <stop offset="100%" stop-color="#6366f1"/>
+        </linearGradient>
+      </defs>
+      <rect class="splash-frame" x="6" y="6" width="76" height="76" rx="22" fill="rgba(17,22,34,0.75)" stroke="url(#splashGrad)" stroke-width="2"/>
+      <path class="splash-w" d="M22 28 L32 60 L44 34 L56 60 L66 28" fill="none" stroke="url(#splashGrad)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="splash-title">Welcome to WealthWise</div>
+    <div class="splash-sub">Precision Personal Wealth &amp; AI Intelligence</div>
+    <button type="button" class="splash-skip" id="skipSplashBtn">Skip intro</button>
+  </div>
+</div>
+
+<!-- Clear All Confirmation Modal -->
+<div id="clearModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="clearModalTitle" hidden>
+  <div class="modal-card">
+    <h3 id="clearModalTitle">Clear all WealthWise transactions?</h3>
+    <p>This removes all saved transactions from IndexedDB in this browser. Your budgets and savings goals remain intact.</p>
+    <div class="modal-actions">
+      <button type="button" class="btn ghost" id="cancelClearBtn">Cancel</button>
+      <button type="button" class="btn danger-solid" id="confirmClearBtn">Clear All Data</button>
+    </div>
+  </div>
+</div>
+
+<!-- Ctrl+K Quick Add Modal -->
+<div id="quickAddModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="quickAddTitle" hidden>
+  <div class="modal-card quick-add-card">
+    <div class="panel-head" style="margin-bottom:10px">
+      <h3 id="quickAddTitle">Quick Add <kbd class="kbd-hint">Ctrl+K</kbd></h3>
+      <button type="button" class="btn ghost btn-sm" id="closeQuickAddBtn">Esc</button>
+    </div>
+    <p class="quick-sub">Try natural language like <code>spent 250 on pizza yesterday</code> or <code>+Bonus 5000 Salary</code>.</p>
+    <form id="quickAddForm" novalidate>
+      <input id="quickAddInput" type="text" placeholder="e.g. spent 250 on pizza yesterday" autocomplete="off">
+      <div id="quickAddPreview" class="quick-preview">Type an expense or income to preview…</div>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="cancelQuickAddBtn">Cancel</button>
+        <button type="submit" class="btn primary" id="quickAddSubmitBtn">Parse &amp; Add</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- User Profile Switcher & New Workspace Modal -->
+<div id="profileModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle" hidden>
+  <div class="modal-card profile-card">
+    <div class="panel-head" style="margin-bottom:10px">
+      <h3 id="profileModalTitle">Profiles &amp; Isolated Workspaces</h3>
+      <button type="button" class="btn ghost btn-sm" id="closeProfileBtn">Close</button>
+    </div>
+    <p class="quick-sub">Each profile keeps its own private SQLite &amp; IndexedDB data starting cleanly at ₹0.</p>
+    <div id="profileList" class="profile-list"></div>
+    <div class="profile-divider"><span>create or open profile</span></div>
+    <form id="profileForm" novalidate>
+      <label>Name<input id="pName" type="text" maxlength="40" placeholder="e.g. Sumeer Dhiman" required></label>
+      <div class="row2">
+        <label>Email (optional)<input id="pEmail" type="email" placeholder="for cross-browser restore"></label>
+        <label>PIN (optional)<input id="pPin" type="password" inputmode="numeric" maxlength="6" placeholder="4–6 digits"></label>
+      </div>
+      <small class="err" id="profileErr"></small>
+      <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <button type="button" class="btn ghost btn-sm" id="newGuestProfileBtn">+ New Empty Guest (₹0)</button>
+        <button type="submit" class="btn primary btn-sm">Open / Create Profile</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<header class="topbar">
+  <div class="topbar-main">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 48 48">
+          <defs>
+            <linearGradient id="navWGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#10b981"/>
+              <stop offset="100%" stop-color="#22d3ee"/>
+            </linearGradient>
+          </defs>
+          <path d="M8 13 L16 35 L24 18 L32 35 L40 13" fill="none" stroke="url(#navWGrad)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <div>
+        <div class="brand-row">
+          <h1>WealthWise</h1>
+          <span class="dev-badge">Built by Sumeer Dhiman</span>
+        </div>
+        <p>Precision Personal Wealth &amp; AI Intelligence</p>
+      </div>
+    </div>
+
+    <div class="insight-pill neutral" id="insightBanner" role="status">
+      <span class="insight-dot" aria-hidden="true"></span>
+      <span id="insightText">Loading smart insights…</span>
+    </div>
+
+    <div class="top-actions">
+      <button class="btn ghost btn-sm profile-pill" id="profilePill" type="button" title="Switch or create isolated profile">
+        <i data-lucide="user"></i>
+        <span id="profileNameLabel">Guest</span>
+      </button>
+      <span class="ai-status-pill" id="aiStatusPill" title="Gemini Backend Status">
+        <span class="sync-dot local" id="aiStatusDot"></span>
+        <span id="aiStatusLabel">Checking AI…</span>
+      </span>
+      <button class="btn ghost btn-sm kbd-trigger" id="quickAddBtn" type="button" title="Quick Add (Ctrl+K)">
+        <i data-lucide="command"></i> Quick Add <kbd>Ctrl+K</kbd>
+      </button>
+      <label class="inline">
+        <span>Month</span>
+        <select id="monthSelect" aria-label="Select month"></select>
+      </label>
+      <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle dark and light theme" title="Switch theme">
+        <span class="theme-track">
+          <span class="theme-icon sun" aria-hidden="true">☀</span>
+          <span class="theme-icon moon" aria-hidden="true">☾</span>
+          <span class="theme-thumb"></span>
+        </span>
+      </button>
+      <input id="importFile" type="file" accept=".csv,text/csv" hidden>
+      <button class="btn ghost btn-sm" id="importBtn" type="button"><i data-lucide="upload"></i> Import CSV</button>
+      <button class="btn ghost btn-sm" id="exportBtn" type="button"><i data-lucide="download"></i> Export CSV</button>
+      <button class="btn ghost btn-sm" id="pdfBtn" type="button"><i data-lucide="file-text"></i> PDF Report</button>
+      <button class="btn ghost btn-sm" id="resetBtn" type="button">Sample data</button>
+      <button class="btn ghost btn-sm danger" id="clearBtn" type="button">Clear all</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="cards" id="dashboardSection" aria-label="Summary">
+    <article class="card balance-card tilt-card spotlight-card" id="balanceCard">
+      <div class="card-glow" aria-hidden="true"></div>
+      <div class="balance-head">
+        <div>
+          <div class="kpi-top-row">
+            <span>Balance</span>
+            <span class="delta-badge neutral" id="deltaBalance">0%</span>
+          </div>
+          <strong class="mono-num" id="cBalance">₹0</strong>
+        </div>
+        <div id="coin3dMount" class="coin-mount" aria-hidden="true" title="Interactive 3D Wealth Coin"></div>
+      </div>
+      <div class="kpi-foot">
+        <small class="card-hint">SQLite + IndexedDB</small>
+        <div class="sparkline" id="sparkBalance" aria-hidden="true"></div>
+      </div>
+    </article>
+
+    <article class="card income tilt-card spotlight-card" id="incomeCard">
+      <div class="card-glow" aria-hidden="true"></div>
+      <div class="kpi-top-row">
+        <span>Income</span>
+        <span class="delta-badge neutral" id="deltaIncome">0%</span>
+      </div>
+      <strong class="mono-num" id="cIncome">₹0</strong>
+      <div class="kpi-foot">
+        <small class="card-hint">Monthly inflow</small>
+        <div class="sparkline" id="sparkIncome" aria-hidden="true"></div>
+      </div>
+    </article>
+
+    <article class="card expense tilt-card spotlight-card" id="expenseCard">
+      <div class="card-glow" aria-hidden="true"></div>
+      <div class="kpi-top-row">
+        <span>Expenses</span>
+        <span class="delta-badge neutral" id="deltaExpense">0%</span>
+      </div>
+      <strong class="mono-num" id="cExpense">₹0</strong>
+      <div class="kpi-foot">
+        <small class="card-hint">Monthly outflow</small>
+        <div class="sparkline" id="sparkExpense" aria-hidden="true"></div>
+      </div>
+    </article>
+
+    <article class="card rate tilt-card spotlight-card" id="rateCard">
+      <div class="card-glow" aria-hidden="true"></div>
+      <div class="kpi-top-row">
+        <span>Savings rate</span>
+        <span class="delta-badge neutral" id="deltaRate">0%</span>
+      </div>
+      <strong class="mono-num" id="cRate">0%</strong>
+      <div class="kpi-foot">
+        <small class="card-hint">Income retained</small>
+        <div class="sparkline" id="sparkRate" aria-hidden="true"></div>
+      </div>
+    </article>
+  </section>
+
+  <section class="intel-strip" id="intelStrip" aria-label="Forecast, Health Score, and Anomalies">
+    <div class="intel-pill">
+      <span class="intel-label">End-of-Month Forecast</span>
+      <strong id="forecastVal">–</strong>
+      <small id="forecastMeta"></small>
+    </div>
+    <div class="intel-pill">
+      <span class="intel-label">Financial Health Score</span>
+      <strong id="healthVal">–</strong>
+      <small id="healthMeta"></small>
+    </div>
+    <div class="intel-pill anomaly-pill" id="anomalyPill">
+      <span class="intel-label">Anomaly Monitor</span>
+      <strong id="anomalyVal">0 flagged</strong>
+      <small id="anomalyMeta">All expenses look normal</small>
+    </div>
+  </section>
+
+  <!-- AI Monthly Insights Card (cached in IndexedDB per month) -->
+  <section class="panel ai-insights-panel" id="aiInsightsPanel">
+    <div class="panel-head">
+      <div class="goals-title-wrap">
+        <h2><i data-lucide="sparkles"></i> AI Monthly Insights</h2>
+        <span class="badge" id="aiInsightsBadge">Cached</span>
+      </div>
+      <button type="button" class="btn ghost btn-sm" id="refreshAiInsightsBtn">
+        <i data-lucide="refresh-cw"></i> Refresh AI
+      </button>
+    </div>
+    <div id="aiInsightsSkeleton" class="skeleton-stack" hidden>
+      <div class="skeleton-line"></div>
+      <div class="skeleton-line short"></div>
+      <div class="skeleton-line"></div>
+    </div>
+    <ul id="aiInsightsList" class="ai-insights-list"></ul>
+  </section>
+
+  <section class="grid" id="analyticsSection">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Spending by category</h2>
+        <button class="btn ghost btn-sm" id="clearSliceFilter" type="button" hidden>Show all</button>
+      </div>
+      <div id="donutWrap" class="donut-wrap">
+        <div class="donut-stage" id="donutStage">
+          <canvas id="donutCanvas" width="180" height="180" aria-label="Spending by category chart"></canvas>
+          <div class="donut-center">
+            <span class="donut-center-label" id="donutCenterLabel">Total Spent</span>
+            <strong class="donut-center-val" id="donutCenterVal">₹0</strong>
+          </div>
+        </div>
+        <ul class="legend" id="donutLegend"></ul>
+      </div>
+      <p id="donutEmpty" class="empty" hidden>No expenses recorded for this month.</p>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Income vs expenses (last 6 months)</h2>
+        <span class="subtle-tag">Click bar to view month</span>
+      </div>
+      <div id="barFloatPill" class="bar-float-pill"></div>
+      <div class="bar-canvas-wrap">
+        <canvas id="barCanvas" aria-label="Income versus expenses chart"></canvas>
+      </div>
+      <div class="bar-legend">
+        <span><i style="background:#10b981"></i> Income</span>
+        <span><i style="background:#f43f5e"></i> Expenses</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid" id="actionsSection">
+    <div class="panel" id="addSection">
+      <div class="panel-head">
+        <h2 id="txFormHeading">Add transaction</h2>
+        <div class="row-actions">
+          <input id="receiptInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+          <button type="button" class="btn ghost btn-sm" id="scanReceiptBtn"><i data-lucide="camera"></i> Scan Receipt</button>
+          <button type="button" class="btn ghost btn-sm" id="cancelEditBtn" hidden>Cancel edit</button>
+        </div>
+      </div>
+
+      <!-- Natural-Language AI Entry Bar -->
+      <div class="nl-box">
+        <div class="nl-row">
+          <input id="nlInput" type="text" placeholder='AI Entry: "spent 250 on pizza yesterday"' aria-label="Natural language transaction">
+          <button type="button" class="btn primary btn-sm" id="nlParseBtn"><i data-lucide="wand-2"></i> AI Fill</button>
+        </div>
+        <div id="nlThinking" class="ai-thinking" hidden><span class="spin-dot"></span> AI is thinking…</div>
+        <div id="nlPreview" class="nl-preview" hidden>
+          <div id="nlPreviewText"></div>
+          <div class="nl-preview-actions">
+            <button type="button" class="btn primary btn-sm" id="nlConfirmBtn">Confirm &amp; Save</button>
+            <button type="button" class="btn ghost btn-sm" id="nlDiscardBtn">Discard</button>
+          </div>
+        </div>
+      </div>
+
+      <form id="txForm" novalidate>
+        <div class="seg" id="typeSeg" role="group" aria-label="Type">
+          <span class="seg-pill" aria-hidden="true"></span>
+          <button type="button" class="seg-btn active" data-type="expense">Expense</button>
+          <button type="button" class="seg-btn" data-type="income">Income</button>
+        </div>
+        <label>
+          <span class="label-row">Description <small id="catSuggestHint" class="cat-suggest" hidden></small></span>
+          <input id="fTitle" type="text" maxlength="40" placeholder="e.g. Groceries or Freelance work">
+          <small class="err" id="eTitle"></small>
+        </label>
+        <div class="row2">
+          <label>Amount (₹)<input id="fAmount" type="number" step="0.01" placeholder="0"><small class="err" id="eAmount"></small></label>
+          <label>Date<input id="fDate" type="date"><small class="err" id="eDate"></small></label>
+        </div>
+        <label>Category<select id="fCategory"></select><small class="err" id="eCategory"></small></label>
+        <label class="check-row"><input id="fRecurring" type="checkbox"><span>Recurring monthly transaction</span></label>
+        <button class="btn primary magnetic-btn" id="addTxBtn" type="submit">Add Transaction</button>
+      </form>
+    </div>
+
+    <div class="panel" id="budgetsSection">
+      <div class="panel-head">
+        <h2>Monthly budgets</h2>
+        <button class="btn ghost btn-sm" id="editBudgetsBtn" type="button">Edit budgets</button>
+      </div>
+      <div id="budgetWrap"></div>
+    </div>
+  </section>
+
+  <section class="panel goals-panel" id="goalsPanel">
+    <div class="panel-head">
+      <div class="goals-title-wrap">
+        <h2>Savings Goals Tracker</h2>
+        <span class="badge" id="goalsSummaryBadge">0 goals</span>
+      </div>
+      <div class="goals-controls">
+        <div class="goal-tabs" id="goalTabs" role="tablist" aria-label="Savings goals filter">
+          <button type="button" class="goal-tab active" data-goaltab="all">All</button>
+          <button type="button" class="goal-tab" data-goaltab="active">In progress</button>
+          <button type="button" class="goal-tab" data-goaltab="completed">Completed</button>
+        </div>
+        <button class="btn ghost btn-sm" id="addGoalToggleBtn" type="button">+ New Goal</button>
+        <button class="btn ghost btn-sm" id="collapseGoalsBtn" type="button" aria-expanded="true">Collapse</button>
+      </div>
+    </div>
+
+    <div id="goalsBody" class="goals-body">
+      <form id="newGoalForm" class="new-goal-form" hidden>
+        <input id="gName" type="text" maxlength="28" placeholder="Goal name (e.g. Bike Fund)" aria-label="Goal name">
+        <input id="gTarget" type="number" min="100" step="100" placeholder="Target ₹" aria-label="Target amount">
+        <input id="gSaved" type="number" min="0" step="100" placeholder="Initial ₹ (optional)" aria-label="Initial saved amount">
+        <button class="btn primary btn-sm" type="submit">Create Goal</button>
+      </form>
+      <div id="goalsGrid" class="goals-grid"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="txPanel">
+    <div class="list-head">
+      <div class="goals-title-wrap">
+        <h2>Recent Transactions</h2>
+        <span id="countBadge" class="badge"></span>
+      </div>
+      <div class="filters">
+        <button type="button" class="btn ghost btn-sm" id="applyRecurringBtn" hidden>↻ Sync recurring</button>
+        <input id="qSearch" type="search" placeholder="Fuzzy search…" aria-label="Search transactions">
+        <select id="qType" aria-label="Filter by type">
+          <option value="all">All types</option>
+          <option value="expense">Expenses</option>
+          <option value="income">Income</option>
+        </select>
+      </div>
+    </div>
+    <div id="qCatPills" class="cat-pills" role="group" aria-label="Filter by category"></div>
+    <div class="table-wrap feed-scroll">
+      <table id="txTable">
+        <thead>
+          <tr>
+            <th><button type="button" class="sort-btn active" data-sort="date">Date <span class="sort-ind">↓</span></button></th>
+            <th><button type="button" class="sort-btn" data-sort="title">Description <span class="sort-ind">↕</span></button></th>
+            <th><button type="button" class="sort-btn" data-sort="category">Category <span class="sort-ind">↕</span></button></th>
+            <th class="num"><button type="button" class="sort-btn" data-sort="amount">Amount <span class="sort-ind">↕</span></button></th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p id="emptyMsg" class="empty" hidden>No transactions match the current filters.</p>
+  </section>
+</main>
+
+<footer>
+  <span class="footer-sig">
+    <span class="pulse-live-dot" aria-hidden="true"></span>
+    Engineered by <strong>Sumeer Dhiman</strong> &bull; Full-Stack + Gemini AI
+  </span>
+</footer>
+
+<!-- Floating 3D Robot & AI Chat Assistant -->
+<button type="button" class="ai-chat-fab" id="aiChatFab" aria-label="Open WealthWise AI Assistant">
+  <div id="robot3dMount" class="robot-mount" aria-hidden="true"></div>
+  <span class="ai-fab-label">
+    <strong>Ask AI</strong>
+    <small id="robotStatusSub">3D Co-Pilot</small>
+  </span>
+</button>
+
+<aside class="ai-chat-drawer" id="aiChatDrawer" aria-label="WealthWise AI Chat Assistant" hidden>
+  <div class="ai-chat-head">
+    <div>
+      <strong>WealthWise AI Controller</strong>
+      <small id="robotMoodLine">Voice, 3D robot &amp; SQLite live sync</small>
+    </div>
+    <div class="row-actions">
+      <button type="button" class="btn ghost btn-sm voice-toggle" id="aiVoiceToggle" aria-pressed="true" title="Toggle spoken confirmations">
+        <i data-lucide="volume-2"></i>
+      </button>
+      <button type="button" class="btn ghost btn-sm" id="closeChatBtn">Close</button>
+    </div>
+  </div>
+  <div class="ai-chat-chips" id="aiChatChips">
+    <button type="button" class="chip-btn" data-q="Add 500 rupees for Food">+ Add ₹500 Food</button>
+    <button type="button" class="chip-btn" data-q="Delete my last transaction">Undo Last Entry</button>
+    <button type="button" class="chip-btn" data-q="Print my monthly report">Print Report</button>
+    <button type="button" class="chip-btn" data-q="Can I afford a ₹20,000 phone?">Can I afford ₹20k?</button>
+  </div>
+  <div class="ai-chat-messages" id="aiChatMessages">
+    <div class="chat-msg bot">Hi! Speak or type commands like "Add 500 rupees for Food", "Delete last transaction", "Print my monthly report", or "Can I afford a ₹25,000 phone?".</div>
+  </div>
+  <div id="aiChatThinking" class="ai-thinking" style="padding:4px 12px" hidden><span class="spin-dot"></span> AI is executing…</div>
+  <form id="aiChatForm" class="ai-chat-form">
+    <button type="button" class="mic-btn" id="aiMicBtn" aria-label="Speak command" title="Voice command (English / Hinglish)">
+      <i data-lucide="mic"></i>
+      <span class="mic-waves" aria-hidden="true"><i></i><i></i><i></i></span>
+    </button>
+    <input id="aiChatInput" type="text" placeholder="Type or speak a command…" autocomplete="off">
+    <button type="submit" class="btn primary btn-sm">Send</button>
+  </form>
+</aside>
+
+<nav class="mobile-dock" id="mobileDock" aria-label="Quick navigation">
+  <button type="button" class="dock-btn active" data-target="dashboardSection"><i data-lucide="layout-dashboard"></i><small>Dashboard</small></button>
+  <button type="button" class="dock-btn" data-target="analyticsSection"><i data-lucide="pie-chart"></i><small>Analytics</small></button>
+  <button type="button" class="dock-btn dock-add" data-target="addSection" data-focus="fTitle"><i data-lucide="plus"></i><small>Add</small></button>
+  <button type="button" class="dock-btn" data-target="budgetsSection"><i data-lucide="target"></i><small>Budgets</small></button>
+</nav>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

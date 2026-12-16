@@ -1,0 +1,12 @@
+node_modules/
+server/node_modules/
+dist/
+wealthwise.db
+wealthwise.db-wal
+wealthwise.db-shm
+wealthwise.db*
+*.db*
+.env
+.env.local
+.vercel/
+*.log
