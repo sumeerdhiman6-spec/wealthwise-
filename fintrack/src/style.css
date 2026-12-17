@@ -225,6 +225,19 @@ svg[data-lucide], .lucide {
   background: var(--panel-elev); border: 1px solid var(--line-strong); color: var(--ink);
   box-shadow: var(--shadow);
 }
+.live-clock-pill {
+  display: inline-flex; align-items: center; gap: 8px; flex-wrap: nowrap;
+  padding: 6px 13px; border-radius: 999px; font-size: 12px;
+  background: var(--panel-elev); border: 1px solid var(--line-strong); color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.live-clock-pill .clock-digits {
+  font-size: 12.5px; color: var(--brand-2); font-weight: 700; letter-spacing: 0.02em;
+  display: inline-block; transition: transform 0.2s var(--spring), opacity 0.2s ease;
+}
+.live-clock-pill .clock-digits.tick { transform: translateY(-1px); opacity: 0.88; }
+.live-clock-pill small { color: var(--muted); font-size: 11px; font-weight: 600; }
+.tx-time { display: block; font-size: 11px; color: var(--muted); font-family: "JetBrains Mono", monospace; }
 .insight-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--brand-2); box-shadow: 0 0 10px var(--brand-2); flex-shrink: 0; }
 .insight-pill.positive .insight-dot { background: var(--inc); box-shadow: 0 0 10px var(--inc); }
 .insight-pill.warn .insight-dot { background: var(--warn); box-shadow: 0 0 10px var(--warn); }
@@ -558,6 +571,36 @@ input.bad, select.bad { border-color: var(--exp); }
 .budget-edit-top input { width: 130px; padding: 6px 9px; font-size: 13px; text-align: right; }
 .budget-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
 
+/* Set Trip / Goal Countdown Planner */
+.trip-form {
+  display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr 0.8fr auto; gap: 10px; align-items: end;
+  padding: 12px; margin-bottom: 14px; background: var(--input-bg); border: 1px solid var(--line); border-radius: 12px;
+}
+.trips-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.trip-card {
+  background: var(--panel-elev); border: 1px solid var(--line); border-radius: 14px;
+  padding: 14px 16px; display: flex; flex-direction: column; gap: 11px;
+  transition: border-color 0.25s ease, transform 0.25s var(--spring);
+}
+.trip-card:hover { border-color: color-mix(in srgb, var(--brand-2) 45%, var(--line)); }
+.trip-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.trip-card-head h3 { margin: 0 0 2px; font-size: 15px; font-weight: 700; }
+.trip-schedule { font-size: 11.5px; color: var(--muted); font-family: "JetBrains Mono", monospace; }
+.trip-countdown { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.cd-box {
+  background: var(--input-bg); border: 1px solid var(--line); border-radius: 10px;
+  padding: 7px 4px; text-align: center;
+}
+.cd-val {
+  display: block; font-family: "JetBrains Mono", monospace; font-variant-numeric: tabular-nums;
+  font-size: 17px; font-weight: 700; color: var(--brand-2);
+  transition: transform 0.22s var(--spring);
+}
+.cd-box.cd-flip .cd-val { transform: scale(1.1); color: var(--inc); }
+.cd-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.trip-progress-row { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; }
+.trip-pace { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
 /* Savings Goals */
 .goals-title-wrap { display: flex; align-items: center; gap: 10px; }
 .goals-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -807,7 +850,7 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 22px
   .grid { grid-template-columns: 1fr; }
   .intel-strip { grid-template-columns: 1fr; }
   .goals-grid { grid-template-columns: 1fr 1fr; }
-  .new-goal-form { grid-template-columns: 1fr 1fr; }
+  .new-goal-form, .trip-form { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 767px) {
   .topbar { padding-top: 12px; }
@@ -838,7 +881,8 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 22px
 @media (max-width: 560px) {
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .goals-grid { grid-template-columns: 1fr; }
-  .new-goal-form { grid-template-columns: 1fr; }
+  .new-goal-form, .trip-form { grid-template-columns: 1fr; }
+  .live-clock-pill { width: 100%; justify-content: center; }
   .row2 { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {

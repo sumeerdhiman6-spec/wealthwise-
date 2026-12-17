@@ -3,9 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="google-site-verification" content="K3nzla4-rd6UCbOj2VZs73jsIFUrgoLv6ViNScteAHM" />
 <meta name="author" content="Sumeer Dhiman">
-<meta name="description" content="WealthWise – AI-Powered Personal Finance & Wealth Tracker developed by Sumeer Dhiman">
-<title>WealthWise – Precision Personal Wealth &amp; AI Intelligence</title>
+<meta name="description" content="WealthWise is an AI-integrated personal finance web app by Sumeer Dhiman for smart expense tracking, calculations, and financial reports." />
+<title>WealthWise – AI-Powered Personal Finance Manager by Sumeer Dhiman</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -116,6 +117,13 @@
         </div>
         <p>Precision Personal Wealth &amp; AI Intelligence</p>
       </div>
+    </div>
+
+    <div class="live-clock-pill" id="liveClockPill" title="Live local date &amp; time">
+      <span class="pulse-live-dot" aria-hidden="true"></span>
+      <span id="liveDateText">—</span>
+      <strong class="mono-num clock-digits" id="liveTimeText">--:--:--</strong>
+      <small id="liveTzText"></small>
     </div>
 
     <div class="insight-pill neutral" id="insightBanner" role="status">
@@ -345,6 +353,36 @@
     </div>
   </section>
 
+  <!-- Animated Set Trip / Goal Date & Time Planner -->
+  <section class="panel trip-panel" id="tripPlannerPanel">
+    <div class="panel-head">
+      <div class="goals-title-wrap">
+        <h2><i data-lucide="calendar-clock"></i> Set Trip / Goal Planner</h2>
+        <span class="badge" id="tripsSummaryBadge">0 active</span>
+      </div>
+      <span class="subtle-tag">Ask AI: &ldquo;Set a trip to Manali on 25 December at 6:00 AM with budget ₹15,000&rdquo;</span>
+    </div>
+    <form id="tripForm" class="trip-form" novalidate>
+      <label>Trip / Goal Name
+        <input id="tripName" type="text" maxlength="50" placeholder="e.g. Shimla Trip, Goa Vacation">
+      </label>
+      <label>Target Budget (₹)
+        <input id="tripBudget" type="number" min="100" step="100" placeholder="15000">
+      </label>
+      <label>Saved So Far (₹)
+        <input id="tripSaved" type="number" min="0" step="100" placeholder="0">
+      </label>
+      <label>Departure Date
+        <input id="tripDate" type="date">
+      </label>
+      <label>Exact Time
+        <input id="tripTime" type="time" value="06:00">
+      </label>
+      <button type="submit" class="btn primary magnetic-btn" id="addTripBtn">Set Trip / Goal</button>
+    </form>
+    <div id="tripsGrid" class="trips-grid"></div>
+  </section>
+
   <section class="panel goals-panel" id="goalsPanel">
     <div class="panel-head">
       <div class="goals-title-wrap">
@@ -439,6 +477,7 @@
   </div>
   <div class="ai-chat-chips" id="aiChatChips">
     <button type="button" class="chip-btn" data-q="Add 500 rupees for Food">+ Add ₹500 Food</button>
+    <button type="button" class="chip-btn" data-q="Set a trip to Manali on 25 December at 6:00 AM with budget ₹15,000">Set Manali Trip</button>
     <button type="button" class="chip-btn" data-q="Delete my last transaction">Undo Last Entry</button>
     <button type="button" class="chip-btn" data-q="Print my monthly report">Print Report</button>
     <button type="button" class="chip-btn" data-q="Can I afford a ₹20,000 phone?">Can I afford ₹20k?</button>

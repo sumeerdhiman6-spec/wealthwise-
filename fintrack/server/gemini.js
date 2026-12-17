@@ -80,6 +80,22 @@ const TOOL_DECLARATIONS = [
     },
   },
   {
+    name: "set_trip_goal",
+    description:
+      "Create or schedule a Trip / Goal Countdown Planner entry with target budget, departure date (YYYY-MM-DD), and departure time (HH:MM). Use for prompts like 'Set a trip to Manali on 25 December at 6:00 AM with budget ₹15,000'.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        name: { type: Type.STRING, description: "Trip or goal title, e.g. 'Manali Trip' or 'Goa Vacation'." },
+        target_budget: { type: Type.NUMBER, description: "Target budget in INR (positive number)." },
+        departure_date: { type: Type.STRING, description: "Target/departure date in YYYY-MM-DD format." },
+        departure_time: { type: Type.STRING, description: "24-hour departure time in HH:MM format, e.g. '06:00'." },
+        saved_amount: { type: Type.NUMBER, description: "Optional initial saved amount in INR (defaults to 0)." },
+      },
+      required: ["name", "target_budget", "departure_date"],
+    },
+  },
+  {
     name: "calculate_and_advise",
     description:
       "Fetch exact live transaction totals, savings rate, category spending, and budget numbers from wealthwise.db to answer financial or affordability questions accurately.",
@@ -119,7 +135,7 @@ export function executeToolCall(name, args, { store, activeMonth, userId = "gues
     const amount = Math.max(1, Number(args?.amount) || 0);
     const title = String(args?.description || category).trim().slice(0, 40);
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(args?.date || "")) ? args.date : today;
-    const created = store.addTransaction(userId, { type, title, amount, category, date, recurring: false });
+    const created = store.addTransaction(userId, { type, title, amount, category, date, recurring: false, createdAt: new Date().toISOString() });
     const txMonth = created.date.slice(0, 7);
     const budget = type === "expense" ? store.budgetReportForCategory(userId, category, txMonth) : null;
     const totals = store.calculateTotals(userId, txMonth);
@@ -185,6 +201,27 @@ export function executeToolCall(name, args, { store, activeMonth, userId = "gues
       stateChanged: false,
       uiAction: { type: "export_or_print", format },
       result: { triggered: format },
+    };
+  }
+
+  if (name === "set_trip_goal") {
+    const tripName = String(args?.name || "Planned Trip").trim().slice(0, 50);
+    const budget = Math.max(100, Number(args?.target_budget) || 0);
+    const saved = Math.max(0, Number(args?.saved_amount) || 0);
+    const rawDate = String(args?.departure_date || "").trim();
+    const targetDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : today;
+    const rawTime = String(args?.departure_time || "06:00").trim();
+    const targetTime = /^\d{2}:\d{2}$/.test(rawTime) ? rawTime : "06:00";
+    const trip = store.upsertTrip(userId, { name: tripName, budget, saved, targetDate, targetTime });
+    const targetDt = new Date(`${trip.targetDate}T${trip.targetTime}:00`);
+    const daysLeft = Math.max(1, Math.ceil((targetDt.getTime() - Date.now()) / 86400000));
+    const remaining = Math.max(0, trip.budget - trip.saved);
+    const dailyNeeded = Math.ceil(remaining / daysLeft);
+    return {
+      ok: true,
+      stateChanged: true,
+      uiAction: { type: "set_trip_goal", trip },
+      result: { trip, daysLeft, dailyNeeded },
     };
   }
 
@@ -333,7 +370,7 @@ export function createGeminiClient(env = process.env) {
       const systemInstruction = `You are WealthWise AI, an autonomous controller for a personal finance dashboard (INR ₹).
 Today is ${today}. Active dashboard month is ${activeMonth}.
 Understand English, Hindi, and Hinglish commands (e.g., "Add 500 rupees for Food", "500 rupay food me add karo", "Remove last coffee", "Print my monthly report").
-When the user asks to add, delete, update budgets, switch months, export/print, or compute affordability/totals, ALWAYS call the matching tool function.
+When the user asks to add, delete, update budgets, set a trip/goal countdown (e.g. "Set a trip to Manali on 25 December at 6:00 AM with budget ₹15,000"), switch months, export/print, or compute affordability/totals, ALWAYS call the matching tool function.
 Whenever add_transaction or delete_transaction returns a proactiveHint or budgetStatus >= 80%, proactively warn the user with a practical tip in your response.
 Keep your final response concise (1-3 crisp sentences) with exact ₹ figures.`;
 
@@ -397,6 +434,10 @@ Keep your final response concise (1-3 crisp sentences) with exact ₹ figures.`;
           highlights.push(`Deleted: ${d.title} (₹${d.amount.toLocaleString("en-IN")})`);
         } else if (act.name === "update_budget" && act.ok) {
           highlights.push(`Budget: ${act.result.category} → ₹${act.result.new_limit.toLocaleString("en-IN")}`);
+        } else if (act.name === "set_trip_goal" && act.ok) {
+          const tr = act.result.trip;
+          highlights.push(`Trip set: ${tr.name} · ₹${tr.budget.toLocaleString("en-IN")} (${tr.targetDate} ${tr.targetTime})`);
+          highlights.push(`Save ~₹${act.result.dailyNeeded.toLocaleString("en-IN")}/day over ${act.result.daysLeft}d`);
         }
       }
 

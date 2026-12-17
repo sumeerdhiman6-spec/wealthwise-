@@ -27,6 +27,7 @@ import {
   Volume2,
   VolumeX,
   User,
+  CalendarClock,
 } from "lucide";
 
 import {
@@ -64,6 +65,7 @@ import {
   saveTransactions,
   saveBudgets,
   saveGoals,
+  saveTrips,
   getMeta,
   setMeta,
 } from "./db.js";
@@ -106,7 +108,23 @@ const notyf = new Notyf({
 
 let userId = getActiveUserId();
 let currentProfile = { id: userId, name: "Guest" };
-let state = { tx: [], budgets: {}, goals: [], selectedMonth: todayISO().slice(0, 7), theme: "dark" };
+let state = { tx: [], budgets: {}, goals: [], trips: [], selectedMonth: todayISO().slice(0, 7), theme: "dark" };
+let clockTimer = null;
+
+function nowTimeLabel(dateObj = new Date()) {
+  return dateObj.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
+}
+
+function formatTxTimestamp(tx) {
+  if (tx.time) return tx.time;
+  if (tx.createdAt) {
+    const d = new Date(tx.createdAt);
+    if (!Number.isNaN(d.getTime())) {
+      return d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+    }
+  }
+  return "";
+}
 let month = todayISO().slice(0, 7);
 let formType = "expense";
 let editingTxId = null;
@@ -533,8 +551,9 @@ function renderList() {
   $("txTable").querySelector("tbody").innerHTML = rows.map((t) => {
     const recBadge = t.recurring ? '<span class="rec-badge" title="Recurring monthly">↻</span>' : "";
     const anomBadge = anomalyIds.has(String(t.id)) ? '<span class="anom-badge" title="Unusually high for this category">⚠ Unusual</span>' : "";
+    const txTime = formatTxTimestamp(t);
     return `<tr data-tx-id="${esc(t.id)}">
-      <td>${formatShortDate(t.date)}</td>
+      <td>${formatShortDate(t.date)}${txTime ? `<small class="tx-time">${esc(txTime)}</small>` : ""}</td>
       <td>${esc(t.title)}${recBadge}${anomBadge}</td>
       <td><span class="pill">${esc(t.category)}</span></td>
       <td class="num amt-${t.type}">${t.type === "income" ? "+" : "−"}${formatINR(t.amount)}</td>
@@ -628,6 +647,116 @@ function exitEditMode() {
   showErrors({});
 }
 
+function computeTripBreakdown(trip) {
+  const targetMs = new Date(`${trip.targetDate}T${trip.targetTime || "06:00"}:00`).getTime();
+  const diffMs = Math.max(0, targetMs - Date.now());
+  const totalSec = Math.floor(diffMs / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pct = trip.budget > 0 ? Math.min(100, Math.round((trip.saved / trip.budget) * 100)) : 0;
+  const remaining = Math.max(0, trip.budget - trip.saved);
+  const daysCeil = Math.max(1, Math.ceil(diffMs / 86400000));
+  const weeksCeil = Math.max(1, Math.ceil(daysCeil / 7));
+  return {
+    expired: diffMs <= 0,
+    days,
+    hours,
+    mins,
+    secs,
+    pct,
+    remaining,
+    dailyNeed: remaining > 0 ? Math.ceil(remaining / daysCeil) : 0,
+    weeklyNeed: remaining > 0 ? Math.ceil(remaining / weeksCeil) : 0,
+  };
+}
+
+function renderTrips() {
+  const grid = $("tripsGrid");
+  if (!grid) return;
+  const trips = Array.isArray(state.trips) ? state.trips : [];
+  if ($("tripsSummaryBadge")) $("tripsSummaryBadge").textContent = `${trips.length} active`;
+  if (!trips.length) {
+    grid.innerHTML = '<p class="empty" style="grid-column:1/-1">No trip or date-bound goals set yet. Add one above or ask the AI assistant!</p>';
+    return;
+  }
+  grid.innerHTML = trips
+    .map((tr) => {
+      const info = computeTripBreakdown(tr);
+      const pad = (n) => String(n).padStart(2, "0");
+      return `<article class="trip-card" data-trip-id="${esc(tr.id)}">
+        <div class="trip-card-head">
+          <div>
+            <h3>${esc(tr.name)}</h3>
+            <span class="trip-schedule">${formatShortDate(tr.targetDate)} · ${esc(tr.targetTime || "06:00")}</span>
+          </div>
+          <div class="row-actions">
+            <button type="button" class="btn ghost btn-sm" data-trip-fund="${esc(tr.id)}">+ ₹1k</button>
+            <button type="button" class="del" data-trip-del="${esc(tr.id)}" aria-label="Delete ${esc(tr.name)}">×</button>
+          </div>
+        </div>
+        <div class="trip-countdown" data-countdown-id="${esc(tr.id)}">
+          <div class="cd-box"><span class="cd-val" data-part="days">${pad(info.days)}</span><span class="cd-lbl">Days</span></div>
+          <div class="cd-box"><span class="cd-val" data-part="hours">${pad(info.hours)}</span><span class="cd-lbl">Hours</span></div>
+          <div class="cd-box"><span class="cd-val" data-part="mins">${pad(info.mins)}</span><span class="cd-lbl">Mins</span></div>
+          <div class="cd-box"><span class="cd-val" data-part="secs">${pad(info.secs)}</span><span class="cd-lbl">Secs</span></div>
+        </div>
+        <div class="trip-progress-row">
+          <span>${formatINR(tr.saved)} / ${formatINR(tr.budget)}</span>
+          <span>${info.pct}% saved</span>
+        </div>
+        <div class="bar ${info.pct >= 100 ? "ok" : info.pct >= 50 ? "ok" : "warn"}">
+          <div class="bar-fill" style="width:${info.pct}%"></div>
+        </div>
+        <div class="trip-pace">
+          <span>${info.remaining === 0 ? "Target fully funded!" : info.expired ? `${formatINR(info.remaining)} short (departure reached)` : `Save ${formatINR(info.dailyNeed)}/day · ${formatINR(info.weeklyNeed)}/wk`}</span>
+        </div>
+      </article>`;
+    })
+    .join("");
+}
+
+function tickClockAndTrips() {
+  const now = new Date();
+  if ($("liveDateText")) {
+    $("liveDateText").textContent = now.toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
+  }
+  if ($("liveTimeText")) {
+    const nextTime = nowTimeLabel(now);
+    const el = $("liveTimeText");
+    if (el.textContent !== nextTime) {
+      el.textContent = nextTime;
+      if (!reducedMotion()) {
+        el.classList.add("tick");
+        setTimeout(() => el.classList.remove("tick"), 160);
+      }
+    }
+  }
+  if ($("liveTzText")) {
+    const tz = Intl.DateTimeFormat("en-IN", { timeZoneName: "short" }).formatToParts(now).find((p) => p.type === "timeZoneName")?.value || "IST";
+    $("liveTzText").textContent = tz;
+  }
+
+  for (const tr of state.trips || []) {
+    const box = document.querySelector(`[data-countdown-id="${CSS.escape(String(tr.id))}"]`);
+    if (!box) continue;
+    const info = computeTripBreakdown(tr);
+    const pad = (n) => String(n).padStart(2, "0");
+    for (const [part, val] of [["days", pad(info.days)], ["hours", pad(info.hours)], ["mins", pad(info.mins)], ["secs", pad(info.secs)]]) {
+      const span = box.querySelector(`[data-part="${part}"]`);
+      if (span && span.textContent !== val) {
+        span.textContent = val;
+        if (!reducedMotion()) {
+          const tile = span.closest(".cd-box");
+          tile?.classList.add("cd-flip");
+          setTimeout(() => tile?.classList.remove("cd-flip"), 210);
+        }
+      }
+    }
+  }
+}
+
 function renderAll(refreshInsights = false) {
   renderMonthSelect();
   renderHeaderInsight();
@@ -636,6 +765,7 @@ function renderAll(refreshInsights = false) {
   renderDonutSection();
   renderBarSection();
   renderBudgets();
+  renderTrips();
   renderGoals();
   renderList();
   loadAiInsightsCard(refreshInsights);
@@ -665,24 +795,27 @@ async function reconcileServerState(srv) {
     currentProfile = srv.profile;
     if ($("profileNameLabel")) $("profileNameLabel").textContent = currentProfile.name || "Guest";
   }
-  const serverHasData = srv.tx.length > 0 || Object.keys(srv.budgets || {}).length > 0 || (srv.goals || []).length > 0;
-  const localHasData = state.tx.length > 0 || Object.keys(state.budgets || {}).length > 0 || (state.goals || []).length > 0;
+  const serverHasData = srv.tx.length > 0 || Object.keys(srv.budgets || {}).length > 0 || (srv.goals || []).length > 0 || (srv.trips || []).length > 0;
+  const localHasData = state.tx.length > 0 || Object.keys(state.budgets || {}).length > 0 || (state.goals || []).length > 0 || (state.trips || []).length > 0;
 
   /* On ephemeral serverless environments (like Vercel /tmp), re-hydrate backend from browser storage instead of wiping local data */
   if (!serverHasData && localHasData) {
     if (state.tx.length) syncServerRequest("/api/transactions/bulk", "POST", { transactions: state.tx });
     if (Object.keys(state.budgets || {}).length) syncServerRequest("/api/budgets", "PUT", { budgets: state.budgets });
     for (const g of state.goals || []) syncServerRequest("/api/goals", "POST", g);
+    for (const tr of state.trips || []) syncServerRequest("/api/trips", "POST", tr);
     return;
   }
 
   state.tx = srv.tx;
   state.budgets = srv.budgets || {};
   state.goals = Array.isArray(srv.goals) ? srv.goals : [];
+  state.trips = Array.isArray(srv.trips) ? srv.trips : [];
   month = srv.selectedMonth || month;
   await saveTransactions(userId, state.tx);
   await saveBudgets(userId, state.budgets);
   await saveGoals(userId, state.goals);
+  await saveTrips(userId, state.trips);
   await setMeta(`${userId}_selectedMonth`, month);
   renderChatHistory(srv.chatHistory || []);
   renderAll(false);
@@ -719,8 +852,16 @@ async function boot() {
   document.documentElement.setAttribute("data-theme", state.theme || "dark");
 
   createIcons({
-    icons: { Command, Upload, Download, FileText, Sparkles, RefreshCw, Camera, Wand2, Bot, LayoutDashboard, PieChart, Plus, Target, Mic, Volume2, VolumeX, User },
+    icons: { Command, Upload, Download, FileText, Sparkles, RefreshCw, Camera, Wand2, Bot, LayoutDashboard, PieChart, Plus, Target, Mic, Volume2, VolumeX, User, CalendarClock },
   });
+
+  if (clockTimer) clearInterval(clockTimer);
+  tickClockAndTrips();
+  clockTimer = setInterval(tickClockAndTrips, 1000);
+  if ($("tripDate") && !$("tripDate").value) {
+    const plus2Weeks = new Date(Date.now() + 14 * 86400000);
+    $("tripDate").value = `${plus2Weeks.getFullYear()}-${String(plus2Weeks.getMonth() + 1).padStart(2, "0")}-${String(plus2Weeks.getDate()).padStart(2, "0")}`;
+  }
 
   const savedVoice = await getMeta("voiceReplyEnabled", true);
   voiceReplyEnabled = savedVoice !== false;
@@ -920,6 +1061,8 @@ async function boot() {
       amount: Number(tx.amount),
       category: tx.category,
       date: tx.date,
+      time: nowTimeLabel(),
+      createdAt: new Date().toISOString(),
       recurring: tx.recurring,
     };
 
@@ -979,7 +1122,7 @@ async function boot() {
 
   $("nlConfirmBtn").addEventListener("click", async () => {
     if (!pendingNlEntry) return;
-    const entry = { ...pendingNlEntry, id: `tx_${Date.now()}`, recurring: false };
+    const entry = { ...pendingNlEntry, id: `tx_${Date.now()}`, time: nowTimeLabel(), createdAt: new Date().toISOString(), recurring: false };
     state.tx.push(entry);
     await saveTransactions(userId, state.tx);
     syncServerRequest("/api/transactions", "POST", entry);
@@ -1315,9 +1458,11 @@ async function boot() {
       state.tx = Array.isArray(reply.state.tx) ? reply.state.tx : state.tx;
       state.budgets = reply.state.budgets || state.budgets;
       state.goals = Array.isArray(reply.state.goals) ? reply.state.goals : state.goals;
+      state.trips = Array.isArray(reply.state.trips) ? reply.state.trips : state.trips;
       await saveTransactions(userId, state.tx);
       await saveBudgets(userId, state.budgets);
       await saveGoals(userId, state.goals);
+      await saveTrips(userId, state.trips);
     }
     let switchedMonth = false;
     for (const act of reply.uiActions || []) {
@@ -1326,6 +1471,10 @@ async function boot() {
         selectedCategory = null;
         await setMeta(`${userId}_selectedMonth`, month);
         switchedMonth = true;
+      } else if (act.type === "set_trip_goal" && act.trip) {
+        const panel = $("tripPlannerPanel");
+        if (panel) panel.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "nearest" });
+        notify(`Trip countdown active: ${act.trip.name}`, "success");
       } else if (act.type === "export_or_print") {
         if (act.format === "csv") {
           const rows = sortTransactions(filterTransactions(state.tx, { month }), "date", "desc");
@@ -1467,7 +1616,7 @@ async function boot() {
     $("quickAddPreview").textContent = "AI is parsing…";
     try {
       const res = await parseNaturalEntry(text, todayISO());
-      const entry = { ...res.entry, id: `tx_${Date.now()}`, recurring: false };
+      const entry = { ...res.entry, id: `tx_${Date.now()}`, time: nowTimeLabel(), createdAt: new Date().toISOString(), recurring: false };
       state.tx.push(entry);
       await saveTransactions(userId, state.tx);
       syncServerRequest("/api/transactions", "POST", entry);
@@ -1580,8 +1729,65 @@ async function boot() {
     if (btn.dataset.focus && $(btn.dataset.focus)) setTimeout(() => $(btn.dataset.focus).focus(), 320);
   });
 
-  /* Cleanup WebGL on unload */
+  /* Set Trip / Goal Date & Time Countdown Planner */
+  if ($("tripForm")) {
+    $("tripForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = $("tripName").value.trim();
+      const budget = Number($("tripBudget").value);
+      const saved = Math.max(0, Number($("tripSaved").value) || 0);
+      const targetDate = $("tripDate").value;
+      const targetTime = $("tripTime").value || "06:00";
+      if (!name || !Number.isFinite(budget) || budget <= 0 || !targetDate) {
+        robotReact("alert");
+        notify("Enter trip name, positive budget ₹, and departure date.", "error");
+        return;
+      }
+      const trip = { id: `trip_${Date.now()}`, name, budget, saved, targetDate, targetTime };
+      state.trips = [...(state.trips || []), trip];
+      await saveTrips(userId, state.trips);
+      syncServerRequest("/api/trips", "POST", trip);
+      $("tripName").value = "";
+      $("tripBudget").value = "";
+      $("tripSaved").value = "";
+      renderTrips();
+      tickClockAndTrips();
+      robotReact("celebrate", 900);
+      notify(`Trip "${name}" scheduled for ${formatShortDate(targetDate)} at ${targetTime}`, "success");
+    });
+  }
+
+  if ($("tripsGrid")) {
+    $("tripsGrid").addEventListener("click", async (e) => {
+      const fundBtn = e.target.closest("[data-trip-fund]");
+      if (fundBtn) {
+        const id = fundBtn.dataset.tripFund;
+        state.trips = (state.trips || []).map((t) => (String(t.id) === String(id) ? { ...t, saved: Number(t.saved) + 1000 } : t));
+        await saveTrips(userId, state.trips);
+        syncServerRequest(`/api/trips/${encodeURIComponent(id)}/funds`, "POST", { amount: 1000 });
+        renderTrips();
+        const updated = state.trips.find((t) => String(t.id) === String(id));
+        if (updated && updated.saved >= updated.budget && !reducedMotion()) confetti({ particleCount: 70, spread: 65, origin: { y: 0.65 } });
+        robotReact("celebrate");
+        notify(`+₹1,000 added toward ${updated?.name || "trip"}`, "success");
+        return;
+      }
+      const delBtn = e.target.closest("[data-trip-del]");
+      if (delBtn) {
+        const id = delBtn.dataset.tripDel;
+        state.trips = (state.trips || []).filter((t) => String(t.id) !== String(id));
+        await saveTrips(userId, state.trips);
+        syncServerRequest(`/api/trips/${encodeURIComponent(id)}`, "DELETE");
+        renderTrips();
+        robotReact("alert");
+        notify("Removed trip goal", "info");
+      }
+    });
+  }
+
+  /* Cleanup WebGL & timers on unload */
   window.addEventListener("beforeunload", () => {
+    if (clockTimer) clearInterval(clockTimer);
     if (destroyCoin3D) destroyCoin3D();
     if (robotController?.destroy) robotController.destroy();
   });

@@ -15,6 +15,8 @@ import {
   budgetsBodySchema,
   goalCreateSchema,
   goalFundsSchema,
+  tripCreateSchema,
+  tripFundsSchema,
   parseEntrySchema,
   receiptScanSchema,
   categorizeSchema,
@@ -209,6 +211,27 @@ export function createServerApp({
     res.json({ goal });
   });
 
+  app.post("/api/trips", (req, res) => {
+    const body = validate(tripCreateSchema, req, res);
+    if (!body) return;
+    const trip = store.upsertTrip(req.userId, body);
+    res.status(201).json({ trip });
+  });
+
+  app.post("/api/trips/:id/funds", (req, res) => {
+    const body = validate(tripFundsSchema, req, res);
+    if (!body) return;
+    const trip = store.addTripFunds(req.userId, req.params.id, body.amount);
+    if (!trip) return res.status(404).json({ error: "Trip / goal not found." });
+    res.json({ trip });
+  });
+
+  app.delete("/api/trips/:id", (req, res) => {
+    const deleted = store.deleteTrip(req.userId, req.params.id);
+    if (!deleted) return res.status(404).json({ error: "Trip / goal not found." });
+    res.json({ ok: true, deleted });
+  });
+
   app.post("/api/state/reset", (req, res) => {
     res.json(store.resetSampleData(req.userId));
   });
@@ -309,9 +332,21 @@ export function startServer() {
   const port = Number(process.env.PORT) || 8787;
   const store = createSqliteStore(resolveDbPath(process.env.DB_PATH));
   const app = createServerApp({ store });
-  return app.listen(port, "0.0.0.0", () => {
+  const server = app.listen(port, "0.0.0.0", () => {
     console.log(`WealthWise server running on port ${port} (DB: ${store.dbPath})`);
   });
+  server.on("error", (err) => {
+    if (err?.code === "EADDRINUSE") {
+      console.error(
+        `[WealthWise API] Port ${port} is already in use (another WealthWise API instance may already be running). Close the existing server or change PORT in fintrack/.env.`
+      );
+      process.exitCode = 1;
+      return;
+    }
+    console.error("[WealthWise API Error]", err?.message || err);
+    process.exitCode = 1;
+  });
+  return server;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

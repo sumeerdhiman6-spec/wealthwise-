@@ -166,6 +166,17 @@ export function createSqliteStore(dbPath) {
       highlights TEXT,
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS trips (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      budget REAL NOT NULL,
+      saved REAL NOT NULL DEFAULT 0,
+      target_date TEXT NOT NULL,
+      target_time TEXT NOT NULL DEFAULT '06:00',
+      created_at TEXT NOT NULL
+    );
   `);
 
   /* Migrate older single-user v4 tables (missing user_id) cleanly without leaking into new users */
@@ -221,6 +232,7 @@ export function createSqliteStore(dbPath) {
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_tx_user_date ON transactions(user_id, date);
     CREATE INDEX IF NOT EXISTS idx_chat_user ON chat_history(user_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_trips_user ON trips(user_id, target_date);
   `);
 
   const hashPin = (pin) => (pin ? crypto.createHash("sha256").update(String(pin)).digest("hex") : null);
@@ -231,9 +243,9 @@ export function createSqliteStore(dbPath) {
   const qProfileInsert = db.prepare("INSERT OR IGNORE INTO profiles (id, name, email, pin_hash, selected_month, created_at) VALUES (?, ?, ?, ?, ?, ?)");
   const qProfileUpdateMonth = db.prepare("UPDATE profiles SET selected_month = ? WHERE id = ?");
 
-  const qTxAll = db.prepare("SELECT id, type, title, amount, category, date, recurring FROM transactions WHERE user_id = ? ORDER BY date DESC, rowid DESC");
-  const qTxGet = db.prepare("SELECT id, type, title, amount, category, date, recurring FROM transactions WHERE id = ? AND user_id = ?");
-  const qTxLast = db.prepare("SELECT id, type, title, amount, category, date, recurring FROM transactions WHERE user_id = ? ORDER BY rowid DESC LIMIT 1");
+  const qTxAll = db.prepare("SELECT id, type, title, amount, category, date, recurring, created_at AS createdAt FROM transactions WHERE user_id = ? ORDER BY date DESC, rowid DESC");
+  const qTxGet = db.prepare("SELECT id, type, title, amount, category, date, recurring, created_at AS createdAt FROM transactions WHERE id = ? AND user_id = ?");
+  const qTxLast = db.prepare("SELECT id, type, title, amount, category, date, recurring, created_at AS createdAt FROM transactions WHERE user_id = ? ORDER BY rowid DESC LIMIT 1");
   const qTxInsert = db.prepare("INSERT OR REPLACE INTO transactions (id, user_id, type, title, amount, category, date, recurring, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
   const qTxUpdate = db.prepare("UPDATE transactions SET type = ?, title = ?, amount = ?, category = ?, date = ?, recurring = ? WHERE id = ? AND user_id = ?");
   const qTxDelete = db.prepare("DELETE FROM transactions WHERE id = ? AND user_id = ?");
@@ -253,6 +265,12 @@ export function createSqliteStore(dbPath) {
   const qChatList = db.prepare("SELECT id, role, text, highlights, created_at AS createdAt FROM chat_history WHERE user_id = ? ORDER BY rowid ASC LIMIT 80");
   const qChatInsert = db.prepare("INSERT INTO chat_history (id, user_id, role, text, highlights, created_at) VALUES (?, ?, ?, ?, ?, ?)");
   const qChatClear = db.prepare("DELETE FROM chat_history WHERE user_id = ?");
+
+  const qTripAll = db.prepare("SELECT id, name, budget, saved, target_date AS targetDate, target_time AS targetTime, created_at AS createdAt FROM trips WHERE user_id = ? ORDER BY target_date ASC, rowid ASC");
+  const qTripGet = db.prepare("SELECT id, name, budget, saved, target_date AS targetDate, target_time AS targetTime, created_at AS createdAt FROM trips WHERE id = ? AND user_id = ?");
+  const qTripUpsert = db.prepare("INSERT OR REPLACE INTO trips (id, user_id, name, budget, saved, target_date, target_time, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+  const qTripUpdateSaved = db.prepare("UPDATE trips SET saved = ? WHERE id = ? AND user_id = ?");
+  const qTripDelete = db.prepare("DELETE FROM trips WHERE id = ? AND user_id = ?");
 
   function currentYM() {
     const now = new Date();
@@ -356,16 +374,18 @@ export function createSqliteStore(dbPath) {
       const budgets = {};
       for (const b of qBudAll.all(uid)) budgets[b.category] = b.limitAmount;
       const goals = qGoalAll.all(uid);
+      const trips = qTripAll.all(uid);
       const chatHistory = qChatList.all(uid).map((m) => ({
         ...m,
         highlights: m.highlights ? JSON.parse(m.highlights) : [],
       }));
-      return { profile, tx, budgets, goals, selectedMonth: profile.selectedMonth, chatHistory };
+      return { profile, tx, budgets, goals, trips, selectedMonth: profile.selectedMonth, chatHistory };
     },
     addTransaction(userId, tx) {
       const uid = sanitizeUserId(userId);
       ensureProfile(uid);
       const id = tx.id ? String(tx.id) : `tx_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`;
+      const createdAt = tx.createdAt || new Date().toISOString();
       const clean = {
         id,
         type: tx.type,
@@ -373,9 +393,11 @@ export function createSqliteStore(dbPath) {
         amount: Number(tx.amount),
         category: tx.category,
         date: tx.date,
+        time: tx.time || undefined,
+        createdAt,
         recurring: Boolean(tx.recurring),
       };
-      qTxInsert.run(clean.id, uid, clean.type, clean.title, clean.amount, clean.category, clean.date, clean.recurring ? 1 : 0, new Date().toISOString());
+      qTxInsert.run(clean.id, uid, clean.type, clean.title, clean.amount, clean.category, clean.date, clean.recurring ? 1 : 0, createdAt);
       return clean;
     },
     updateTransaction(userId, id, tx) {
@@ -464,6 +486,38 @@ export function createSqliteStore(dbPath) {
       qGoalUpdate.run(next, String(goalId), uid);
       return qGoalGet.get(String(goalId), uid);
     },
+    upsertTrip(userId, trip) {
+      const uid = sanitizeUserId(userId);
+      ensureProfile(uid);
+      const id = trip.id ? String(trip.id) : `trip_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`;
+      const createdAt = new Date().toISOString();
+      qTripUpsert.run(
+        id,
+        uid,
+        String(trip.name).trim().slice(0, 50),
+        Number(trip.budget),
+        Math.max(0, Number(trip.saved) || 0),
+        String(trip.targetDate),
+        String(trip.targetTime || "06:00"),
+        createdAt
+      );
+      return qTripGet.get(id, uid);
+    },
+    addTripFunds(userId, tripId, amount) {
+      const uid = sanitizeUserId(userId);
+      const t = qTripGet.get(String(tripId), uid);
+      if (!t) return null;
+      const next = Math.round(((Number(t.saved) || 0) + Number(amount)) * 100) / 100;
+      qTripUpdateSaved.run(next, String(tripId), uid);
+      return qTripGet.get(String(tripId), uid);
+    },
+    deleteTrip(userId, tripId) {
+      const uid = sanitizeUserId(userId);
+      const existing = qTripGet.get(String(tripId), uid);
+      if (!existing) return null;
+      qTripDelete.run(String(tripId), uid);
+      return existing;
+    },
     resetSampleData(userId) {
       const uid = sanitizeUserId(userId);
       ensureProfile(uid);
@@ -523,7 +577,8 @@ export function createSqliteStore(dbPath) {
         budgets[b.category] = { limit: b.limitAmount, spent, pct: Math.round((spent / b.limitAmount) * 100) };
       }
       const goals = qGoalAll.all(uid);
-      return { month, totals, categorySpending: catBreakdown, budgets, goals, transactionCount: txs.length };
+      const trips = qTripAll.all(uid);
+      return { month, totals, categorySpending: catBreakdown, budgets, goals, trips, transactionCount: txs.length };
     },
     close() {
       db.close();

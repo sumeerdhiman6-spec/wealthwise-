@@ -4,10 +4,11 @@ import { addMonths, todayISO } from "./logic.js";
 
 export const db = new Dexie("WealthWiseDB_v2");
 
-db.version(1).stores({
+db.version(2).stores({
   transactions: "id, userId, date, type, category, recurring",
   budgets: "[userId+category], userId",
   goals: "id, userId",
+  trips: "id, userId",
   meta: "key",
 });
 
@@ -92,17 +93,18 @@ function readLocalBackup(userId) {
 
 function writeLocalBackup(userId, patch) {
   try {
-    const cur = readLocalBackup(userId) || { tx: [], budgets: {}, goals: [] };
+    const cur = readLocalBackup(userId) || { tx: [], budgets: {}, goals: [], trips: [] };
     localStorage.setItem(`wealthwise.ls.${userId}`, JSON.stringify({ ...cur, ...patch }));
   } catch { /* ignore quota or private mode errors */ }
 }
 
 /* Always loads clean empty state for a brand-new userId (zero pre-filled demo data) */
 export async function loadInitialState(userId) {
-  const [txRows, budgetRows, goalRows, selMonthRow, themeRow] = await Promise.all([
+  const [txRows, budgetRows, goalRows, tripRows, selMonthRow, themeRow] = await Promise.all([
     db.transactions.where("userId").equals(userId).toArray(),
     db.budgets.where("userId").equals(userId).toArray(),
     db.goals.where("userId").equals(userId).toArray(),
+    db.trips.where("userId").equals(userId).toArray(),
     db.meta.get(`${userId}_selectedMonth`),
     db.meta.get("theme"),
   ]);
@@ -114,11 +116,13 @@ export async function loadInitialState(userId) {
   const tx = txRows.length ? txRows.map(({ userId: _u, ...rest }) => rest) : (backup?.tx || []);
   const finalBudgets = Object.keys(budgets).length ? budgets : (backup?.budgets || {});
   const goals = goalRows.length ? goalRows.map(({ userId: _u, ...rest }) => rest) : (backup?.goals || []);
+  const trips = tripRows.length ? tripRows.map(({ userId: _u, ...rest }) => rest) : (backup?.trips || []);
 
   return {
     tx,
     budgets: finalBudgets,
     goals,
+    trips,
     selectedMonth: selMonthRow?.value || backup?.selectedMonth || todayISO().slice(0, 7),
     theme: themeRow?.value || "dark",
   };
@@ -149,6 +153,16 @@ export async function saveGoals(userId, goalsList) {
     await db.goals.where("userId").equals(userId).delete();
     if (goalsList.length) {
       await db.goals.bulkPut(goalsList.map((g) => ({ ...g, userId })));
+    }
+  });
+}
+
+export async function saveTrips(userId, tripsList) {
+  writeLocalBackup(userId, { trips: tripsList || [] });
+  await db.transaction("rw", db.trips, async () => {
+    await db.trips.where("userId").equals(userId).delete();
+    if (tripsList.length) {
+      await db.trips.bulkPut(tripsList.map((t) => ({ ...t, userId })));
     }
   });
 }

@@ -164,6 +164,36 @@ async function run() {
       }
     });
 
+    await test("A8 Trip / Goal Countdown Planner CRUD & AI set_trip_goal tool work per-user", async () => {
+      const postTrip = await fetch(`${base}/api/trips`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-User-Id": "trip_user_1" },
+        body: JSON.stringify({ name: "Shimla Trip", budget: 12000, saved: 2000, targetDate: "2026-12-25", targetTime: "06:00" }),
+      });
+      assert.strictEqual(postTrip.status, 201);
+      const { trip } = await postTrip.json();
+      assert.strictEqual(trip.name, "Shimla Trip");
+
+      const funded = await fetch(`${base}/api/trips/${trip.id}/funds`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-User-Id": "trip_user_1" },
+        body: JSON.stringify({ amount: 1500 }),
+      }).then((r) => r.json());
+      assert.strictEqual(funded.trip.saved, 3500);
+
+      const otherState = await fetch(`${base}/api/state`, { headers: { "X-User-Id": "trip_user_2" } }).then((r) => r.json());
+      assert.strictEqual(otherState.trips.length, 0);
+
+      const aiTrip = executeToolCall(
+        "set_trip_goal",
+        { name: "Manali Trip", target_budget: 15000, departure_date: "2026-12-25", departure_time: "06:00" },
+        { store, userId: "trip_user_2" }
+      );
+      assert.strictEqual(aiTrip.ok, true);
+      assert.strictEqual(aiTrip.uiAction.type, "set_trip_goal");
+      assert.strictEqual(store.getState("trip_user_2").trips[0].budget, 15000);
+    });
+
     console.log(`\n${passed} per-user isolation & API integration tests passed`);
   } finally {
     server.close();

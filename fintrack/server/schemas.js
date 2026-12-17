@@ -25,6 +25,8 @@ export const transactionBodySchema = z.object({
   amount: z.coerce.number().positive("Amount must be greater than zero.").max(10000000, "Amount is too large."),
   category: z.string().trim().min(1),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a valid date (YYYY-MM-DD)."),
+  time: z.string().trim().max(24).optional(),
+  createdAt: z.string().trim().max(48).optional(),
   recurring: z.boolean().optional().default(false),
 });
 
@@ -41,6 +43,19 @@ export const goalCreateSchema = z.object({
 });
 
 export const goalFundsSchema = z.object({
+  amount: z.coerce.number().positive().max(10000000),
+});
+
+export const tripCreateSchema = z.object({
+  id: z.string().trim().max(64).optional(),
+  name: z.string().trim().min(1, "Enter a trip or goal name.").max(50),
+  budget: z.coerce.number().positive("Target budget must be positive.").max(100000000),
+  saved: z.coerce.number().min(0).max(100000000).optional().default(0),
+  targetDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a valid departure date (YYYY-MM-DD)."),
+  targetTime: z.string().regex(/^\d{2}:\d{2}$/, "Pick a valid time (HH:MM).").optional().default("06:00"),
+});
+
+export const tripFundsSchema = z.object({
   amount: z.coerce.number().positive().max(10000000),
 });
 
